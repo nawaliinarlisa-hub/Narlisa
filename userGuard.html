@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guard Panel - Jolo Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+body {margin:0; font-family:"Segoe UI",sans-serif; background: linear-gradient(135deg,#2b5876,#4e4376); color:#fff;}
+.container{max-width:900px;margin:auto;padding:20px;}
+.header{text-align:center;margin-bottom:20px;}
+.header h1{animation: glow 2s infinite alternate;}
+@keyframes glow{from {text-shadow:0 0 10px #fff;} to {text-shadow:0 0 25px #00eaff;}}
+.card{background: rgba(255,255,255,0.15);backdrop-filter: blur(10px);padding:20px;border-radius:15px;margin-bottom:20px;box-shadow:0 4px 15px rgba(0,0,0,0.3);}
+#map{width:100%;height:300px;border-radius:12px;margin-top:10px;}
+textarea{ width:100%; padding:10px; border-radius:8px; border:none; font-size:1rem; margin-top:10px; }
+ul#repliesList li{background: rgba(0,0,0,0.2); padding:10px; margin-bottom:8px; border-radius:8px;}
+input,button{padding:10px 12px;border-radius:8px;border:none;font-size:1rem;margin-top:5px;}
+.btn{ padding:12px 20px; border:none; border-radius:10px; cursor:pointer; font-size:1rem; margin-top:10px; transition:0.3s;}
+.checkin-btn{background:#00c853;color:#fff;}
+.checkout-btn{background:#d32f2f;color:#fff;}
+.btn:hover{ transform:scale(1.06);}
+</style>
+</head>
+<body>
+
+<div class="container">
+<div class="header"><h1>Security Panel</h1></div>
+
+<!-- Guard Info Inputs -->
+<div class="card">
+<h2>Set Current Guard Info</h2>
+<input id="currentGuardName" placeholder="Enter guard name">
+<input id="currentGuardPost" placeholder="Enter guard post (ex: Gate 1)">
+<input id="currentGuardShift" placeholder="Enter time (ex: 6AM - 6PM)">
+<button class="btn checkin-btn" onclick="updateCurrentGuard()">Update Info</button>
+</div>
+
+<!-- Guard Assignment -->
+<div class="card">
+<h2>Your Assignment</h2>
+<p><b>Name:</b> <span id="gName"></span></p>
+<p><b>Post:</b> <span id="gPost"></span></p>
+<p><b>Shift:</b> <span id="gShift"></span></p>
+<p><b>Status:</b> <span id="gStatus">Not Checked In</span></p>
+<button id="checkBtn" class="btn checkin-btn">Check In</button>
+</div>
+
+<!-- Map -->
+<div class="card">
+<h2>Your Location</h2>
+<p>Drag the marker to update your current location.</p>
+<div id="map"></div>
+</div>
+
+<!-- Send Alert -->
+<div class="card">
+<h2>Send Message Alert</h2>
+<textarea style="width: 94%;" id="alertMsg" placeholder="Type your alert here"></textarea><br>
+<button class="btn checkin-btn" onclick="sendAlert()">Send Alert</button>
+</div>
+
+<!-- Replies -->
+<div class="card">
+<h2>Replies from Admin</h2>
+<ul id="repliesList"></ul>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ==========================
+// Guard Panel Data
+// ==========================
+let guards = JSON.parse(localStorage.getItem("guardsData")) || [];
+let alerts = JSON.parse(localStorage.getItem("alertsData")) || [];
+
+let currentGuard = JSON.parse(localStorage.getItem("currentGuard")) || {
+    name: "Unnamed Guard",
+    post: "No Post",
+    shift: "No Shift",
+    checkedIn: false,
+    location: { lat: 6.05, lng: 121.0 }
+};
+
+// Add current guard to array if missing
+let index = guards.findIndex(g => g.name === currentGuard.name);
+if(index === -1){
+    guards.push(currentGuard);
+} else {
+    currentGuard = guards[index];
+}
+localStorage.setItem("guardsData", JSON.stringify(guards));
+localStorage.setItem("currentGuard", JSON.stringify(currentGuard));
+
+// UI Elements
+const gName = document.getElementById("gName");
+const gPost = document.getElementById("gPost");
+const gShift = document.getElementById("gShift");
+const gStatus = document.getElementById("gStatus");
+const checkBtn = document.getElementById("checkBtn");
+
+// Initialize Map
+let map = L.map("map").setView([6.05, 121.0], 16);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+let marker = L.marker(currentGuard.location, { draggable: true }).addTo(map);
+
+// ==========================
+// Load Guard Info
+// ==========================
+function loadGuard(){
+    gName.textContent = currentGuard.name;
+    gPost.textContent = currentGuard.post;
+    gShift.textContent = currentGuard.shift;
+    gStatus.textContent = currentGuard.checkedIn ? "On Duty" : "Not Checked In";
+    checkBtn.textContent = currentGuard.checkedIn ? "Check Out" : "Check In";
+    checkBtn.classList.toggle("checkout-btn", currentGuard.checkedIn);
+    checkBtn.classList.toggle("checkin-btn", !currentGuard.checkedIn);
+    marker.setLatLng(currentGuard.location);
+}
+loadGuard();
+
+// ==========================
+// Update Guard Info
+// ==========================
+function updateCurrentGuard(){
+    const name = document.getElementById("currentGuardName").value.trim();
+    const post = document.getElementById("currentGuardPost").value.trim();
+    const shift = document.getElementById("currentGuardShift").value.trim();
+
+    if(name) currentGuard.name = name;
+    if(post) currentGuard.post = post;
+    if(shift) currentGuard.shift = shift;
+
+    // Update guards array
+    let idx = guards.findIndex(g => g.name === currentGuard.name);
+    if(idx !== -1) guards[idx] = currentGuard;
+    else guards.push(currentGuard);
+
+    localStorage.setItem("guardsData", JSON.stringify(guards));
+    localStorage.setItem("currentGuard", JSON.stringify(currentGuard));
+
+    loadGuard();
+    renderReplies();
+    alert("Guard info updated!");
+}
+
+// ==========================
+// Check-In / Check-Out
+// ==========================
+checkBtn.addEventListener("click", () => {
+    currentGuard.checkedIn = !currentGuard.checkedIn;
+
+    let index = guards.findIndex(g => g.name === currentGuard.name);
+    if(index !== -1){
+        // Update existing guard
+        guards[index] = currentGuard;
+    } else {
+        // Add new guard if not exists
+        guards.push(currentGuard);
+    }
+
+    localStorage.setItem("guardsData", JSON.stringify(guards));
+    localStorage.setItem("currentGuard", JSON.stringify(currentGuard));
+
+    loadGuard();
+});
+
+// ==========================
+// Marker Drag Update
+// ==========================
+marker.on("dragend", ()=>{
+    currentGuard.location = marker.getLatLng();
+    let idx = guards.findIndex(g => g.name === currentGuard.name);
+    if(idx !== -1) guards[idx] = currentGuard;
+    else guards.push(currentGuard);
+    localStorage.setItem("guardsData", JSON.stringify(guards));
+    localStorage.setItem("currentGuard", JSON.stringify(currentGuard));
+});
+
+// ==========================
+// Send Alert
+// ==========================
+function sendAlert(){
+    const msg = document.getElementById("alertMsg").value.trim();
+    if(!msg){ alert("Type an alert"); return; }
+    let now = new Date();
+    alerts.push({
+        guardName: currentGuard.name,
+        post: currentGuard.post,
+        dateTime: now.toLocaleString(),
+        alertMsg: msg,
+        reply: ""
+    });
+    localStorage.setItem("alertsData", JSON.stringify(alerts));
+    document.getElementById("alertMsg").value = "";
+    renderReplies();
+}
+
+// ==========================
+// Render Replies from Admin
+// ==========================
+function renderReplies(){
+    const list = document.getElementById("repliesList");
+    list.innerHTML = "";
+    alerts.filter(a=>a.guardName===currentGuard.name && a.reply)
+          .forEach(a=>{
+              let li = document.createElement("li");
+              li.innerHTML = `<b>${a.dateTime}:</b> ${a.reply}`;
+              list.appendChild(li);
+          });
+}
+renderReplies();
+</script>
+</body>
+</html>

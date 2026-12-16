@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alert Center</title>
+<style>
+body {
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    color:#fff;
+    overflow-x:hidden;
+}
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+header{
+    text-align:center;
+    margin-bottom:20px;
+}
+header h1{
+    font-size:1.6rem;
+    animation: glow 2s infinite alternate;
+}
+@keyframes glow{
+    from {text-shadow:0 0 10px #fff;}
+    to {text-shadow:0 0 25px #00eaff;}
+}
+.card{
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.3);
+    animation: slideUp 0.7s ease;
+}
+@keyframes slideUp{
+    from{opacity:0; transform:translateY(30px);}
+    to{opacity:1; transform:translateY(0);}
+}
+input,textarea,select,button{
+    padding:12px;
+    border-radius:8px;
+    border:none;
+    font-size:1rem;
+}
+textarea{
+    resize: vertical;
+}
+button{
+    cursor:pointer;
+    transition:0.3s;
+}
+button:hover{
+    transform:scale(1.05);
+}
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    border-radius:12px;
+    overflow:hidden;
+}
+th,td{
+    padding:12px;
+    text-align:left;
+}
+tr:hover{background: rgba(255,255,255,0.1);}
+.delete-btn{background:#d32f2f; color:#fff; border:none; padding:6px 12px; border-radius:5px; cursor:pointer;}
+.reply-btn{background:#00c853; color:#fff; border:none; padding:6px 12px; border-radius:5px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Alert Center</h1>
+</header>
+
+<div class="container">
+
+    <!-- ALERT TABLE -->
+    <div class="card">
+        <h2>Incoming Alerts</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Guard Name</th>
+                    <th>Post</th>
+                    <th>Date / Time</th>
+                    <th>Alert</th>
+                    <th>Reply</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="alertTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+// Load alerts from localStorage (populated by Guard Panel)
+let alerts = JSON.parse(localStorage.getItem("alertsData")) || [];
+
+// Render alert table
+function renderTable(){
+    const table = document.getElementById("alertTable");
+    table.innerHTML = "";
+    alerts.forEach((a,index)=>{
+        table.innerHTML += `
+            <tr>
+                <td>${a.guardName}</td>
+                <td>${a.post}</td>
+                <td>${a.dateTime}</td>
+                <td>${a.alertMsg}</td>
+                <td>
+                    <input type="text" id="reply_${index}" placeholder="Type reply" value="${a.reply || ''}">
+                    <button class="reply-btn" onclick="sendReply(${index})">Send</button>
+                </td>
+                <td><button class="delete-btn" onclick="deleteAlert(${index})">Delete</button></td>
+            </tr>
+        `;
+    });
+}
+
+// Send reply to guard
+function sendReply(index){
+    const replyText = document.getElementById(`reply_${index}`).value;
+    alerts[index].reply = replyText;
+    localStorage.setItem("alertsData", JSON.stringify(alerts));
+    renderTable();
+}
+
+// Delete alert
+function deleteAlert(index){
+    if(confirm("Are you sure you want to delete this alert?")){
+        alerts.splice(index,1);
+        localStorage.setItem("alertsData", JSON.stringify(alerts));
+        renderTable();
+    }
+}
+
+// Initial render
+renderTable();
+</script>
+
+</body>
+</html>

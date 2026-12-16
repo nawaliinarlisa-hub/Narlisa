@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shift & Scheduling</title>
+<style>
+body {
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    color:#fff;
+    overflow-x:hidden;
+}
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+header{
+    text-align:center;
+    margin-bottom:20px;
+}
+header h1{
+    font-size:1.6rem;
+    animation: glow 2s infinite alternate;
+}
+@keyframes glow{
+    from {text-shadow:0 0 10px #fff;}
+    to {text-shadow:0 0 25px #00eaff;}
+}
+.card{
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.3);
+    animation: slideUp 0.7s ease;
+}
+@keyframes slideUp{
+    from{opacity:0; transform:translateY(30px);}
+    to{opacity:1; transform:translateY(0);}
+}
+input,select,button{
+    padding:12px;
+    border-radius:8px;
+    border:none;
+    font-size:1rem;
+}
+button{
+    cursor:pointer;
+    transition:0.3s;
+}
+button:hover{
+    transform:scale(1.05);
+}
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    border-radius:12px;
+    overflow:hidden;
+}
+th,td{
+    padding:12px;
+    text-align:left;
+}
+tr:hover{background: rgba(255,255,255,0.1);}
+.delete-btn{background:#d32f2f; color:#fff; border:none; padding:6px 12px; border-radius:5px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Shift & Scheduling</h1>
+</header>
+
+<div class="container">
+
+    <!-- ASSIGN SHIFT -->
+    <div class="card">
+        <h2>Assign Guard to Shift</h2>
+        <select id="guardSelect">
+            <option value="">Select Guard</option>
+        </select><br><br>
+        <input id="post" placeholder="Assigned Post"><br><br>
+        <select id="shift">
+            <option value="">Select Shift</option>
+            <option value="Day Shift">Day Shift (6:00 AM - 6:00 PM)</option>
+            <option value="Night Shift">Night Shift (6:00 PM - 6:00 AM)</option>
+        </select><br><br>
+        <button onclick="assignShift()">Assign Shift</button>
+    </div>
+
+    <!-- SHIFT TABLE -->
+    <div class="card">
+        <h2>Scheduled Shifts</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Guard Name</th>
+                    <th>Post</th>
+                    <th>Shift</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="scheduleTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+// Load guards from Manage Guards localStorage
+let guards = JSON.parse(localStorage.getItem("guardsData")) || [];
+let schedules = JSON.parse(localStorage.getItem("schedulesData")) || [];
+
+// Populate guard dropdown
+const guardSelect = document.getElementById("guardSelect");
+function loadGuardOptions(){
+    guardSelect.innerHTML = '<option value="">Select Guard</option>';
+    guards.forEach((g,index)=>{
+        guardSelect.innerHTML += `<option value="${index}">${g.name}</option>`;
+    });
+}
+loadGuardOptions();
+
+// Assign shift
+function assignShift(){
+    const guardIndex = guardSelect.value;
+    const post = document.getElementById("post").value;
+    const shift = document.getElementById("shift").value;
+
+    if(guardIndex === "" || post === "" || shift === ""){
+        alert("Please fill all fields.");
+        return;
+    }
+
+    const guard = guards[guardIndex];
+    // Check if guard already has a shift
+    const existing = schedules.findIndex(s => s.guardName === guard.name);
+    if(existing !== -1){
+        schedules[existing] = {guardName: guard.name, post, shift};
+    } else {
+        schedules.push({guardName: guard.name, post, shift});
+    }
+
+    localStorage.setItem("schedulesData", JSON.stringify(schedules));
+    renderTable();
+
+    // Clear form
+    guardSelect.value = "";
+    document.getElementById("post").value = "";
+    document.getElementById("shift").value = "";
+}
+
+// Render schedule table
+function renderTable(){
+    const table = document.getElementById("scheduleTable");
+    table.innerHTML = "";
+    schedules.forEach((s,index)=>{
+        table.innerHTML += `
+            <tr>
+                <td>${s.guardName}</td>
+                <td>${s.post}</td>
+                <td>${s.shift}</td>
+                <td><button class="delete-btn" onclick="deleteShift(${index})">Delete</button></td>
+            </tr>
+        `;
+    });
+}
+
+// Delete shift
+function deleteShift(index){
+    if(confirm("Are you sure to delete this schedule?")){
+        schedules.splice(index,1);
+        localStorage.setItem("schedulesData", JSON.stringify(schedules));
+        renderTable();
+    }
+}
+
+// Initial render
+renderTable();
+</script>
+
+</body>
+</html>

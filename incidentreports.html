@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Incident Reports</title>
+<style>
+body {
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    color:#fff;
+    overflow-x:hidden;
+}
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+header{
+    text-align:center;
+    margin-bottom:20px;
+}
+header h1{
+    font-size:1.6rem;
+    animation: glow 2s infinite alternate;
+}
+@keyframes glow{
+    from {text-shadow:0 0 10px #fff;}
+    to {text-shadow:0 0 25px #00eaff;}
+}
+.card{
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.3);
+    animation: slideUp 0.7s ease;
+}
+@keyframes slideUp{
+    from{opacity:0; transform:translateY(30px);}
+    to{opacity:1; transform:translateY(0);}
+}
+input,textarea,select,button{
+    padding:12px;
+    border-radius:8px;
+    border:none;
+    font-size:1rem;
+}
+textarea{
+    resize: vertical;
+}
+button{
+    cursor:pointer;
+    transition:0.3s;
+}
+button:hover{
+    transform:scale(1.05);
+}
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    border-radius:12px;
+    overflow:hidden;
+}
+th,td{
+    padding:12px;
+    text-align:left;
+}
+tr:hover{background: rgba(255,255,255,0.1);}
+.delete-btn{background:#d32f2f; color:#fff; border:none; padding:6px 12px; border-radius:5px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Incident Reports</h1>
+</header>
+
+<div class="container">
+
+    <!-- ADD INCIDENT (for testing/demo) -->
+    <div class="card">
+        <h2>Submit Incident Report</h2>
+        <select id="guardSelect">
+            <option value="">Select Guard</option>
+        </select><br><br>
+        <input type="text" id="post" placeholder="Post"><br><br>
+        <textarea id="incidentDetail" rows="4" placeholder="Incident Details"></textarea><br><br>
+        <button onclick="addIncident()">Submit Incident</button>
+    </div>
+
+    <!-- INCIDENT TABLE -->
+    <div class="card">
+        <h2>Submitted Reports</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Guard Name</th>
+                    <th>Post</th>
+                    <th>Date / Time</th>
+                    <th>Details</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="incidentTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+// Load guards and incidents
+let guards = JSON.parse(localStorage.getItem("guardsData")) || [];
+let incidents = JSON.parse(localStorage.getItem("incidentsData")) || [];
+
+// Populate guard dropdown
+const guardSelect = document.getElementById("guardSelect");
+function loadGuards(){
+    guardSelect.innerHTML = '<option value="">Select Guard</option>';
+    guards.forEach((g,index)=>{
+        guardSelect.innerHTML += `<option value="${index}">${g.name}</option>`;
+    });
+}
+loadGuards();
+
+// Add incident
+function addIncident(){
+    const guardIndex = guardSelect.value;
+    const post = document.getElementById("post").value;
+    const detail = document.getElementById("incidentDetail").value;
+
+    if(guardIndex === "" || post === "" || detail === ""){
+        alert("Please fill all fields.");
+        return;
+    }
+
+    const guard = guards[guardIndex];
+    const now = new Date();
+    incidents.push({
+        guardName: guard.name,
+        post,
+        dateTime: now.toLocaleString(),
+        detail
+    });
+
+    localStorage.setItem("incidentsData", JSON.stringify(incidents));
+    renderTable();
+
+    // Clear form
+    guardSelect.value = "";
+    document.getElementById("post").value = "";
+    document.getElementById("incidentDetail").value = "";
+}
+
+// Render table
+function renderTable(){
+    const table = document.getElementById("incidentTable");
+    table.innerHTML = "";
+    incidents.forEach((i,index)=>{
+        table.innerHTML += `
+            <tr>
+                <td>${i.guardName}</td>
+                <td>${i.post}</td>
+                <td>${i.dateTime}</td>
+                <td>${i.detail}</td>
+                <td><button class="delete-btn" onclick="deleteIncident(${index})">Delete</button></td>
+            </tr>
+        `;
+    });
+}
+
+// Delete incident
+function deleteIncident(index){
+    if(confirm("Are you sure to delete this report?")){
+        incidents.splice(index,1);
+        localStorage.setItem("incidentsData", JSON.stringify(incidents));
+        renderTable();
+    }
+}
+
+// Initial render
+renderTable();
+</script>
+
+</body>
+</html>
